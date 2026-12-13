@@ -72,7 +72,7 @@ describe('true traffic despite sampling', function () {
         Route::get('/long', fn (Request $request) => $request->headers->set('host', str_repeat('a', 300).'.example.com'));
 
         $this->get('/bad');
-        $this->get('/long');
+        $this->get('http://localhost/long'); // Absolute: the URL generator still holds the host /bad set, which Symfony 8.2 refuses.
 
         $requests = $this->sentEvents('request');
         $counted = collect($this->sentEvents('request_counts'))->flatMap(fn (array $e): array => $e['counts']);
