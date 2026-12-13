@@ -20,12 +20,15 @@ final class DirectorySize
             return 0;
         }
 
-        return self::throughDu($path, $withinSeconds) ?? self::walk($path, microtime(true) + $withinSeconds);
+        $deadline = microtime(true) + $withinSeconds;
+
+        // One budget for both: when du ran out of time, the walk gets only what is left of it.
+        return self::throughDu($path, $withinSeconds) ?? self::walk($path, $deadline);
     }
 
     /**
      * A big folder is far quicker through du. Null when it ran out of time as well as
-     * when there is no du or timeout here; the walk then has its own deadline.
+     * when there is no du or timeout here; the walk then has what is left of the deadline.
      */
     private static function throughDu(string $path, int $withinSeconds): ?int
     {

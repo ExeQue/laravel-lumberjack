@@ -4,6 +4,10 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Fixed
+
+- The folder size on the `cache` and `disk` checks keeps to its half of the check's time: when `du` ran out of it, the PHP walk no longer started over with a full budget of its own, which pushed a big file cache past the check's timeout and failed a cache that answered in milliseconds.
+
 ## [0.15.0] - 2026-11-19
 
 ### Added
