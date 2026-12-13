@@ -26,6 +26,7 @@ use ExeQue\Lumberjack\Health\Checks\TcpHealthCheck;
 use ExeQue\Lumberjack\Health\CheckStatus;
 use ExeQue\Lumberjack\Health\Concerns\ConfiguresHealthCheck;
 use ExeQue\Lumberjack\Health\HealthRegistry;
+use ExeQue\Lumberjack\Support\DirectorySize;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Queue\Failed\NullFailedJobProvider;
@@ -754,6 +755,26 @@ describe('directory sizes on the disk and cache checks', function () {
 
         unlink($path.'/a.bin');
         array_map(fn (string $dir) => @rmdir($dir), glob($path.'/*') ?: []);
+    });
+
+    it('gives up on the size once du used up the time, instead of walking for as long again', function () {
+        $bin = sys_get_temp_dir().'/lumberjack-du-'.bin2hex(random_bytes(4));
+        mkdir($bin);
+        file_put_contents($bin.'/du', "#!/bin/sh\nexec sleep 5\n");
+        chmod($bin.'/du', 0755);
+        $path = getenv('PATH');
+        putenv("PATH={$bin}:{$path}");
+
+        try {
+            $start = microtime(true);
+
+            expect(DirectorySize::of(__DIR__, 1))->toBeNull()
+                ->and(microtime(true) - $start)->toBeLessThan(1.5);
+        } finally {
+            putenv("PATH={$path}");
+            unlink($bin.'/du');
+            rmdir($bin);
+        }
     });
 
     it('reports no size for a store that is not on files', function () {
