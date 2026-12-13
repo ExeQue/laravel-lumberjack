@@ -4,6 +4,12 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-13
+
+### Added
+
+- Tested on PHP 8.6, with Laravel 13 (Laravel 12 does not support it).
+
 ### Fixed
 
 - The folder size on the `cache` and `disk` checks keeps to its half of the check's time: when `du` ran out of it, the PHP walk no longer started over with a full budget of its own, which pushed a big file cache past the check's timeout and failed a cache that answered in milliseconds.
@@ -164,7 +170,8 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 First public release.
 
-[Unreleased]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.12.0...v0.13.0
