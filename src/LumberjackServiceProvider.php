@@ -302,7 +302,7 @@ class LumberjackServiceProvider extends ServiceProvider
 
         $livewire = $rules->requests && $rules->livewire && RecordsLivewire::available() ? new RecordsLivewire($recorder) : null;
         $livewire?->listen();
-        $events->subscribe(new RecordsLaravelEvents($recorder, $rules, new CallerLocation($this->string('base_path') ?? $this->app->basePath(), __DIR__), $livewire));
+        $events->subscribe($requests = new RecordsLaravelEvents($recorder, $rules, new CallerLocation($this->string('base_path') ?? $this->app->basePath(), __DIR__), $livewire));
         $events->subscribe(new RecordsScheduledTasks($recorder, $rules));
         $events->subscribe(new RecordsSpans($recorder, (array) config('lumberjack.spans', [])));
 
@@ -335,6 +335,7 @@ class LumberjackServiceProvider extends ServiceProvider
 
         // Inside the app's terminate: whatever goes wrong here stays here.
         $this->app->terminating(Safely::wrap($commands->finishOpen(...)));
+        $this->app->terminating(Safely::wrap($requests->finishStream(...)));
         $this->app->terminating(Safely::wrap($recorder->flush(...)));
     }
 

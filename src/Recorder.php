@@ -29,7 +29,7 @@ class Recorder
     /** Distinct method, route, domain, kind and status rows counted between two flushes; more go in one "other" row. */
     public const int MAX_COUNTED = 500;
 
-    /** @var array<string, array{method: string, route: string, domain: string, status: int, count: int, duration_ms_sum: float, kind?: string}> */
+    /** @var array<string, array{method: string, route: string, domain: string, status: int, count: int, duration_ms_sum: float, kind?: string, failed?: int, unknown?: int}> */
     private array $counts = [];
 
     private ?float $countedFrom = null;
@@ -203,8 +203,10 @@ class Recorder
     /**
      * Every request the rules record, sampled or not, is counted, so the server knows the
      * true traffic. Sent as one request_counts event with the next flush.
+     *
+     * @param  bool|null  $failed  for an MCP call: whether it was answered with an error, null when that is not known
      */
-    public function countRequest(string $method, string $route, int $status, float $durationMs, string $domain = '', string $kind = ''): void
+    public function countRequest(string $method, string $route, int $status, float $durationMs, string $domain = '', string $kind = '', ?bool $failed = null): void
     {
         if (! $this->enabled) {
             return;
@@ -219,9 +221,14 @@ class Recorder
 
         $this->countedFrom ??= microtime(true);
         // An ordinary request's row carries no kind, as before kinds were counted.
-        $this->counts[$key] ??= ['method' => $method, 'route' => $route, 'domain' => $domain, 'status' => $status, 'count' => 0, 'duration_ms_sum' => 0.0] + ($kind !== '' ? ['kind' => $kind] : []);
+        $this->counts[$key] ??= ['method' => $method, 'route' => $route, 'domain' => $domain, 'status' => $status, 'count' => 0, 'duration_ms_sum' => 0.0] + ($kind !== '' ? ['kind' => $kind] : []) + ($kind === 'mcp' ? ['failed' => 0, 'unknown' => 0] : []);
         $this->counts[$key]['count']++;
         $this->counts[$key]['duration_ms_sum'] += $durationMs;
+
+        if (isset($this->counts[$key]['failed'], $this->counts[$key]['unknown'])) {
+            $this->counts[$key]['failed'] += (int) $failed;
+            $this->counts[$key]['unknown'] += (int) ($failed === null);
+        }
     }
 
     /** A run that was not sampled: what it records is held back. */

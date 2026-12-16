@@ -141,6 +141,10 @@ return [
         // An Inertia visit, partial reload or prefetch is told apart from an ordinary
         // request, with the page component and the props a partial reload asked for.
         'inertia' => (bool) env('LUMBERJACK_REQUESTS_INERTIA', true),
+
+        // A call to a laravel/mcp server is recorded under the tool it called
+        // (/mcp → get-weather), with whether it failed. Never its arguments or result.
+        'mcp' => (bool) env('LUMBERJACK_REQUESTS_MCP', true),
     ],
 
     'queries' => [

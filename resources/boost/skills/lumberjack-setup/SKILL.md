@@ -22,7 +22,7 @@ Read these, and keep notes on what you find:
 
 | Look at | For |
 |---|---|
-| `composer show --direct` and `composer show <package>` (or `composer.lock`), not only `composer.json` | what is installed, including packages that come in through others (Livewire through `livewire/flux`, `livewire/volt` or Jetstream): `laravel/horizon`, `laravel/octane`, `livewire/livewire`, `inertiajs/inertia-laravel`, `laravel/ai`, `prism-php/prism`, `laravel/telescope`, `laravel/pulse`, a CSP package such as `spatie/laravel-csp` |
+| `composer show --direct` and `composer show <package>` (or `composer.lock`), not only `composer.json` | what is installed, including packages that come in through others (Livewire through `livewire/flux`, `livewire/volt` or Jetstream): `laravel/horizon`, `laravel/octane`, `livewire/livewire`, `inertiajs/inertia-laravel`, `laravel/mcp`, `laravel/ai`, `prism-php/prism`, `laravel/telescope`, `laravel/pulse`, a CSP package such as `spatie/laravel-csp` |
 | `routes/console.php`, a cron or `schedule:work` anywhere (deploy files, `composer.json` scripts) | whether the scheduler runs: scheduled health checks need it |
 | `config/queue.php`, `config/horizon.php` | the queue connections and the queues workers listen on |
 | `config/cache.php`, `config/database.php` | the cache store, whether Redis is used |
@@ -63,6 +63,7 @@ Set only the rows that apply. Each env key goes in `.env` (and empty in `.env.ex
 | runs Horizon | nothing more: the installer adds the `horizon` check and the supervisors' queues | Horizon's own routes are ignored by default. |
 | runs Octane | nothing | Each request gets its own trace through Octane's events. Run one agent per server, not per worker. |
 | uses Livewire or Inertia | nothing | Livewire updates are recorded per component and method, Inertia visits, partial reloads and prefetches per kind. Only turn off with `LUMBERJACK_REQUESTS_LIVEWIRE=false` / `LUMBERJACK_REQUESTS_INERTIA=false` when asked. |
+| has a `laravel/mcp` server | nothing | Calls are recorded per tool, with whether they failed; never their arguments or results. Only turn off with `LUMBERJACK_REQUESTS_MCP=false` when asked. |
 | uses Laravel AI or Prism | nothing | Token usage is recorded on its own. |
 | runs Telescope or Pulse | publish the config and add `'telescope*'` / `'pulse*'` to `requests.ignore` when they are reachable in production | Their own polling is not the app's traffic. (`telescope*` is in the default list already; check before adding.) |
 | uses Redis heavily and the user wants it on traces | `LUMBERJACK_SPANS_REDIS=true` | Off by default: there can be very many commands. |

@@ -130,6 +130,7 @@ The `ignore` lists of routes, queries, jobs, queues, commands and scheduled task
 | `requests.ignore_status` | | none |
 | `requests.livewire` | `LUMBERJACK_REQUESTS_LIVEWIRE` | `true` |
 | `requests.inertia` | `LUMBERJACK_REQUESTS_INERTIA` | `true` |
+| `requests.mcp` | `LUMBERJACK_REQUESTS_MCP` | `true` |
 | `queries.enabled` | `LUMBERJACK_QUERIES` | `true` |
 | `queries.slower_than_ms` | `LUMBERJACK_QUERIES_SLOWER_THAN_MS` | `0` |
 | `queries.always_slower_than_ms` | `LUMBERJACK_QUERIES_ALWAYS_SLOWER_THAN_MS` | `500` |

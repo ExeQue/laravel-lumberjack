@@ -36,6 +36,8 @@ final class Scrubber
         'x-csrf-token', 'x-xsrf-token', 'php-auth-pw', 'password', 'password_confirmation', 'passwd',
         'secret', 'token', 'api_key', 'apikey', 'access_token', 'refresh_token', 'client_secret',
         'card', 'card_number', 'cvv', 'cvc', 'iban', 'ssn', 'private_key', '_token',
+        // Headers that repeat an MCP call's arguments, and the URI of the resource it reads.
+        'mcp-param-*', 'mcp-name',
         '*secret*', '*password*', '*token*', '*api_key*', '*apikey*', '*private_key*',
     ];
 
