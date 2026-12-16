@@ -11,6 +11,7 @@ use Laravel\Mcp\Facades\Mcp;
 use Laravel\Mcp\Server\Middleware\ReorderJsonAccept;
 use Laravel\Mcp\Server\Registrar;
 use Laravel\Octane\Events\RequestReceived;
+use Symfony\Component\Process\Process;
 use Tests\Fixtures\Mcp\DemoServer;
 use Tests\Support\CallsMcp;
 
@@ -150,6 +151,23 @@ describe('a call to an MCP server', function () {
         expect(array_column($this->sentEvents('request'), 'url'))->toBe(['http://localhost/mcp/{key}', 'http://localhost/pages/about?tab=[filtered]']);
     })->with(['GET', 'DELETE']);
 
+    it('keeps the key out of the address of a GET with cached routes', function () {
+        Mcp::web('/mcp/{key}', DemoServer::class);
+        Route::get('/pages', fn () => Registrar::class);
+        $routes = Route::getRoutes();
+
+        foreach ($routes as $route) {
+            $route->prepareForSerialization();
+        }
+
+        Route::setCompiledRoutes($routes->compile());
+        $this->get('/mcp/secret-key')->assertStatus(405);
+        $this->get('/pages')->assertOk();
+        app(Recorder::class)->flush();
+
+        expect(array_column($this->sentEvents('request'), 'url'))->toBe(['http://localhost/mcp/{key}', 'http://localhost/pages']);
+    });
+
     it('is recognized without the server in laravel/mcp\'s register, which is empty when routes are cached', function () {
         app()->instance(Registrar::class, new Registrar());
 
@@ -225,6 +243,17 @@ describe('a tool that streams its answer', function () {
 
         expect(fn () => ($this->streamed)($response))->toThrow(RuntimeException::class, 'The stream broke')
             ->and($this->recordedRequest()[0]['route'])->toBe('/broken → (other)');
+    });
+
+    it('is recorded and sent when the client hangs up, which ends the script', function () {
+        $process = new Process([PHP_BINARY, __DIR__.'/../Fixtures/Mcp/aborted-stream.php']);
+        $process->mustRun();
+
+        expect(json_decode($process->getOutput(), true))->toBe([
+            ['type' => 'query', 'route' => null],
+            ['type' => 'request', 'route' => '/mcp → streaming-tool'],
+            ['type' => 'request_counts', 'route' => '/mcp → streaming-tool'],
+        ]);
     });
 
     it('is recorded once when the answer is never sent', function (Closure $end) {

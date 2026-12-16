@@ -166,8 +166,8 @@ recorded under that.
 beside the status, which stays the true one: a tool error is a 200. laravel/mcp itself
 answers a prompt or resource that throws with a 500, so that one is an HTTP error too. The
 outcome is unknown for a notification, for a streamed answer, which is never read, and for an
-answer over 256 KB, which is not decoded. A streamed call is recorded when its stream ends,
-with the time and the queries of the whole stream.
+answer over 256 KB, which is not decoded. A streamed call is recorded when its stream ends
+or the client hangs up, with the time and the queries until then.
 
 Only the method, the tool's or prompt's name and whether it failed are sent. The arguments,
 the result, the error's text, a resource's URI and the caller are not. An exception a tool
