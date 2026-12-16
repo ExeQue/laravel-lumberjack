@@ -6,7 +6,7 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 ### Added
 
-- **MCP**: a call to a `laravel/mcp` server is recorded and counted under the tool it called (`/mcp → get-timeline`; other methods as `/mcp → (tools/list)`, `(prompts/get) name`, `(resources/read)`, `(notification)`, `(other)`) instead of the server's one route, with the kind `mcp` and whether it failed, also in the request counts. A tool error (`isError`) is counted apart from the HTTP status, which stays a 200. A name counts only once the answer shows the server has it, so a client never makes a route. A tool that streams is recorded when its stream ends, with its true time and queries. Arguments, results, error texts, resource URIs and callers are never sent.
+- **MCP**: a call to a `laravel/mcp` server is recorded and counted under the tool it called (`/mcp → get-timeline`; other methods as `/mcp → (tools/list)`, `(prompts/get) name`, `(resources/read)`, `(notification)`, `(other)`) instead of the server's one route, with the kind `mcp` and whether it failed, also in the request counts. A tool error (`isError`) is counted apart from the HTTP status, which stays a 200. A name counts only once the answer shows the server has it, so a client never makes a route. A tool that streams is recorded when its stream ends or the client hangs up, with its true time and queries. Arguments, results, error texts, resource URIs and callers are never sent.
 - Config `requests.mcp` (`LUMBERJACK_REQUESTS_MCP`), on. Needs Lumberjack server 0.17.0 or newer; an older one shows the tools as ordinary requests, without their errors.
 
 ### Changed

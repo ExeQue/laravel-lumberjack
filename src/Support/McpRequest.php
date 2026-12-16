@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace ExeQue\Lumberjack\Support;
 
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
-use Illuminate\Support\Facades\Route as Router;
+use ReflectionFunction;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -38,6 +39,9 @@ final class McpRequest
      */
     private const string MIDDLEWARE = 'Laravel\\Mcp\\Server\\Middleware\\ReorderJsonAccept';
 
+    /** Makes the routes of an MCP server. */
+    private const string REGISTRAR = 'Laravel\\Mcp\\Server\\Registrar';
+
     /** What the server answers with; any other status comes from middleware before it. */
     private const array STATUSES = [200, 202, 400, 404, 500];
 
@@ -65,8 +69,9 @@ final class McpRequest
     }
 
     /**
-     * Whether the route is an MCP server's, or one of the closures laravel/mcp answers GET and
-     * DELETE with on the same address, which carry no mark of their own.
+     * Whether the route is an MCP server's, or one of the closures laravel/mcp's register answers
+     * GET and DELETE with on the same address. Cached routes hold a closure serialized, with the
+     * class it was made in.
      */
     private static function addresses(Route $route): bool
     {
@@ -74,17 +79,13 @@ final class McpRequest
             return true;
         }
 
-        if ($route->getActionName() !== 'Closure' || array_intersect(['GET', 'DELETE'], $route->methods()) === []) {
-            return false;
-        }
+        $action = $route->getAction('uses');
 
-        foreach (Router::getRoutes()->getRoutesByMethod()['POST'] ?? [] as $other) {
-            if ($other->uri() === $route->uri() && $other->getDomain() === $route->getDomain() && self::marked($other)) {
-                return true;
-            }
-        }
-
-        return false;
+        return match (true) {
+            $action instanceof Closure => (new ReflectionFunction($action))->getClosureScopeClass()?->getName() === self::REGISTRAR,
+            is_string($action) => str_contains($action, 's:5:"scope";'.serialize(self::REGISTRAR)),
+            default => false,
+        };
     }
 
     private static function marked(Route $route): bool

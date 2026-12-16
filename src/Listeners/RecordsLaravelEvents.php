@@ -27,6 +27,7 @@ use Illuminate\Routing\Events\RouteMatched;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
+use WeakReference;
 
 /**
  * Turns Laravel's request, query and queue events into Lumberjack events.
@@ -51,6 +52,9 @@ class RecordsLaravelEvents
 
     /** Records the request whose answer is still being streamed. */
     private ?Closure $streaming = null;
+
+    /** Whether the end of the script records what is still streaming; registered once. */
+    private bool $finishesOnShutdown = false;
 
     public function __construct(
         private readonly Recorder $recorder,
@@ -157,12 +161,23 @@ class RecordsLaravelEvents
         });
         $this->streaming = fn () => $this->recordRequest($event);
 
+        // PHP ends the script when the client hangs up: no finally block runs, nor the app's terminate.
+        if (! $this->finishesOnShutdown) {
+            $this->finishesOnShutdown = true;
+            // Weakly, or each app a test suite boots would be kept until the process ends.
+            $listener = WeakReference::create($this);
+            register_shutdown_function(Safely::wrap(static function () use ($listener): void {
+                $listener->get()?->finishStream();
+                $listener->get()?->recorder->flush();
+            }));
+        }
+
         return true;
     }
 
     /**
      * Records the request that was streaming, once: when its stream ends, or else when the
-     * app terminates or the worker gets its next request.
+     * app terminates, the script ends or the worker gets its next request.
      */
     public function finishStream(): void
     {
