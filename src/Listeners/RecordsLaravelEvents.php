@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace ExeQue\Lumberjack\Listeners;
 
+use Closure;
 use ExeQue\Lumberjack\Recorder;
 use ExeQue\Lumberjack\Support\CallerLocation;
 use ExeQue\Lumberjack\Support\InertiaRequest;
 use ExeQue\Lumberjack\Support\JobParameters;
+use ExeQue\Lumberjack\Support\McpRequest;
 use ExeQue\Lumberjack\Support\RecordingRules;
 use ExeQue\Lumberjack\Support\Safely;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -23,6 +25,7 @@ use Illuminate\Queue\Events\JobReleasedAfterException;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Routing\Events\RouteMatched;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
@@ -45,6 +48,9 @@ class RecordsLaravelEvents
 
     /** Whether the current trace already belongs to a request that was handled. */
     private bool $traceUsed = false;
+
+    /** Records the request whose answer is still being streamed. */
+    private ?Closure $streaming = null;
 
     public function __construct(
         private readonly Recorder $recorder,
@@ -81,6 +87,7 @@ class RecordsLaravelEvents
      */
     public function newRequest(): void
     {
+        $this->finishStream();
         $this->recorder->flush();
         $this->recorder->reset();
         $this->traceUsed = false;
@@ -119,6 +126,56 @@ class RecordsLaravelEvents
             return;
         }
 
+        if (! $this->recordsAfterStream($event, $event->response)) {
+            $this->recordRequest($event);
+        }
+    }
+
+    /**
+     * An MCP tool that streams runs while its answer is sent, after this event: the run stays
+     * open until the stream ends, for its true duration and its queries. What is streamed is
+     * never read.
+     */
+    private function recordsAfterStream(RequestHandled $event, Response $response): bool
+    {
+        if (! $this->rules->mcp || ! $response instanceof StreamedResponse || ! McpRequest::served($event->request)) {
+            return false;
+        }
+
+        $send = $response->getCallback();
+
+        if ($send === null) {
+            return false;
+        }
+
+        $response->setCallback(function () use ($send): void {
+            try {
+                $send();
+            } finally {
+                Safely::run($this->finishStream(...));
+            }
+        });
+        $this->streaming = fn () => $this->recordRequest($event);
+
+        return true;
+    }
+
+    /**
+     * Records the request that was streaming, once: when its stream ends, or else when the
+     * app terminates or the worker gets its next request.
+     */
+    public function finishStream(): void
+    {
+        $record = $this->streaming;
+        $this->streaming = null;
+
+        if ($record !== null) {
+            $record();
+        }
+    }
+
+    private function recordRequest(RequestHandled $event): void
+    {
         $request = $event->request;
         // The request's own start: under Octane LARAVEL_START is when the worker booted.
         $start = (float) ($request->server('REQUEST_TIME_FLOAT') ?? (defined('LARAVEL_START') ? LARAVEL_START : microtime(true)));
@@ -128,12 +185,12 @@ class RecordsLaravelEvents
         $routeName = is_object($route) ? $route->getName() : null;
         $route = is_object($route) ? '/'.ltrim($route->uri(), '/') : '/'.ltrim($request->path(), '/');
         $domain = self::domain($request);
-        // What Livewire or Inertia tell is extra: should it fail, the request still counts.
+        // What Livewire, MCP or Inertia tell is extra: should it fail, the request still counts.
         [$route, $kind, $context] = Safely::value($this->describe(...), $request, $event->response, $route) ?? [$route, null, null];
 
         // Every request is counted, sampled or not, so the server knows the true traffic.
         if (! $this->rules->ignoresStatus($status)) {
-            $this->recorder->countRequest($request->method(), $route, $status, $duration, $domain, $kind ?? '');
+            $this->recorder->countRequest($request->method(), $route, $status, $duration, $domain, $kind ?? '', $context['mcp']['failed'] ?? null);
         }
 
         // A request that was not sampled is still recorded when it was slow.
@@ -158,7 +215,7 @@ class RecordsLaravelEvents
             'route' => $route,
             'route_name' => $routeName,
             'domain' => $domain,
-            'url' => self::url($request),
+            'url' => McpRequest::url($request),
             'status' => $status,
             'duration_ms' => $duration,
             'memory_peak' => memory_get_peak_usage(true),
@@ -169,7 +226,7 @@ class RecordsLaravelEvents
 
     /**
      * A Livewire update under the component and method it called instead of Livewire's
-     * one update route, and an Inertia request with what kind of visit it was.
+     * one update route, an MCP call under the tool it called, and an Inertia request with what kind of visit it was.
      *
      * @return array{string, string|null, array<string, mixed>|null} the route, the kind and the context
      */
@@ -177,6 +234,12 @@ class RecordsLaravelEvents
     {
         if ($this->livewire?->handled()) {
             return [(string) $this->livewire->route(), 'livewire', ['livewire' => $this->livewire->context()]];
+        }
+
+        $mcp = $this->rules->mcp ? McpRequest::describe($request, $response, $route) : null;
+
+        if ($mcp !== null) {
+            return [$mcp['route'], 'mcp', ['mcp' => $mcp['context']]];
         }
 
         $inertia = $this->rules->inertia ? InertiaRequest::describe($request, $response) : null;
@@ -194,15 +257,6 @@ class RecordsLaravelEvents
             return mb_substr(strtolower($request->getHttpHost()), 0, self::MAX_DOMAIN);
         } catch (Throwable) {
             return '';
-        }
-    }
-
-    private static function url(Request $request): string
-    {
-        try {
-            return $request->fullUrl();
-        } catch (Throwable) {
-            return '/'.ltrim($request->path(), '/');
         }
     }
 

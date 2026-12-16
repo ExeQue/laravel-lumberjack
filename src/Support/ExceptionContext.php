@@ -80,7 +80,7 @@ class ExceptionContext
 
         return [
             'method' => $request->method(),
-            'url' => $this->scrubber->url($request->fullUrl()),
+            'url' => $this->scrubber->url(McpRequest::url($request)),
             'route' => is_object($route) ? '/'.ltrim($route->uri(), '/') : null,
             'ip' => $request->ip(),
             'headers' => array_map(fn (array $values): string => implode(', ', $values), array_filter($request->headers->all(), 'is_array')),

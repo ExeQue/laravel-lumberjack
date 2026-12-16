@@ -94,6 +94,7 @@ characters. The route name (`orders.show`) is sent when the route has one.
     'ignore_status' => [404],                      // e.g. for a site crawlers hammer
     'livewire' => true,                            // Livewire updates per component and method
     'inertia' => true,                             // Inertia visits, partial reloads and prefetches
+    'mcp' => true,                                 // calls to laravel/mcp servers per tool
 ],
 ```
 
@@ -138,8 +139,51 @@ need not be installed for the SDK. Like any header, they are what the client say
 first page load is an ordinary request. Turn it off
 with `LUMBERJACK_REQUESTS_INERTIA=false`.
 
-Kinds need Lumberjack server 0.14.0 or newer; an older one counts these requests under
-their route without telling the kinds apart.
+### MCP
+
+A [laravel/mcp](https://laravel.com/docs/mcp) server has one route, so a slow tool would be
+averaged with a quick one, and a tool that answers with an error (`isError`) is still an
+HTTP 200. A call to such a server is recorded and counted under what it called instead,
+with the kind `mcp` and whether it failed:
+
+| Call to the server on `/mcp` | Route |
+|---|---|
+| the tool `get-timeline` | `/mcp → get-timeline` |
+| the prompt `summary` | `/mcp → (prompts/get) summary` |
+| any other method of the protocol, such as `tools/list` or `initialize` | `/mcp → (tools/list)` |
+| a resource, whichever it is | `/mcp → (resources/read)` |
+| a tool or prompt the server does not have, a call refused before it ran, or a prompt that throws | `/mcp → (tools/call)`, `/mcp → (prompts/get)` |
+| a notification | `/mcp → (notification)` |
+| a method that is not one of the protocol's | `/mcp → (other)` |
+
+A name is used only once the answer shows that the server has it, so a client cannot make
+up routes. A request your middleware refused (a wrong key, a rate limit) never reached the
+server, and stays an ordinary request to `/mcp`. Tools behind laravel/mcp's `ToolSearch` all
+run through its one tool `execute_tools`, with the real names in its arguments, so they are
+recorded under that.
+
+**Failed** is a tool's error, or a JSON-RPC error such as an unknown tool. It is sent
+beside the status, which stays the true one: a tool error is a 200. laravel/mcp itself
+answers a prompt or resource that throws with a 500, so that one is an HTTP error too. The
+outcome is unknown for a notification, for a streamed answer, which is never read, and for an
+answer over 256 KB, which is not decoded. A streamed call is recorded when its stream ends,
+with the time and the queries of the whole stream.
+
+Only the method, the tool's or prompt's name and whether it failed are sent. The arguments,
+the result, the error's text, a resource's URI and the caller are not. An exception a tool
+throws is recorded like any other, with its message and the request's [scrubbed](#scrubbing)
+headers. Turn it off with `LUMBERJACK_REQUESTS_MCP=false`.
+
+The address of any request to an MCP server, also on an exception and with the switch off, is
+sent as the route (`https://example.com/mcp/{key}`), without its query string, as it can hold
+a key.
+
+This covers servers on a web route (`Mcp::web`). A local one (`Mcp::local`) talks over stdio
+in one long `mcp:start` command, and is recorded as that command, not per tool.
+
+Kinds need Lumberjack server 0.14.0 or newer, and `mcp` 0.17.0; an older
+one counts these requests under their route without telling the kinds apart, and
+leaves out whether an MCP call failed.
 
 ## Queries
 
@@ -257,7 +301,8 @@ What is blanked becomes `[filtered]`. By default:
   `cookie`, `set-cookie`, `x-api-key`, `x-auth-token`, `x-csrf-token`, `x-xsrf-token`,
   `php-auth-pw`, `password`, `password_confirmation`, `passwd`, `secret`, `token`, `api_key`,
   `apikey`, `access_token`, `refresh_token`, `client_secret`, `card`, `card_number`, `cvv`,
-  `cvc`, `iban`, `ssn`, `private_key`, `_token`, and any key containing `secret`,
+  `cvc`, `iban`, `ssn`, `private_key`, `_token`, `mcp-name` and `mcp-param-*` (headers that
+  repeat an MCP call's resource URI and arguments), and any key containing `secret`,
   `password`, `token`, `api_key`, `apikey` or `private_key`.
 - **Query strings**: every value in a URL (the request's, the one sent with an
   exception, and any URL inside a message, such as Guzzle's

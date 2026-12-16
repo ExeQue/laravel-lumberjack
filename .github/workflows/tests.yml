@@ -70,11 +70,11 @@ jobs:
       - name: Execute tests
         run: vendor/bin/pest -p --ci
 
-  # laravel/ai, prism-php/prism, livewire/livewire and laravel/boost are only dev dependencies: the SDK must work without them.
+  # laravel/ai, prism-php/prism, livewire/livewire, laravel/mcp and laravel/boost are only dev dependencies: the SDK must work without them.
   tests-without-ai:
     runs-on: ubuntu-latest
 
-    name: Without Laravel AI, Prism, Livewire and Boost
+    name: Without Laravel AI, Prism, Livewire, MCP and Boost
 
     steps:
       - name: Checkout code
@@ -89,7 +89,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          composer remove --dev laravel/ai prism-php/prism livewire/livewire laravel/boost --no-interaction --no-update
+          composer remove --dev laravel/ai prism-php/prism livewire/livewire laravel/mcp laravel/boost --no-interaction --no-update
           composer update --prefer-stable --prefer-dist --no-interaction --with-all-dependencies
 
       - name: Execute tests
