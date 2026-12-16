@@ -4,6 +4,8 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-16
+
 ### Added
 
 - **MCP**: a call to a `laravel/mcp` server is recorded and counted under the tool it called (`/mcp → get-timeline`; other methods as `/mcp → (tools/list)`, `(prompts/get) name`, `(resources/read)`, `(notification)`, `(other)`) instead of the server's one route, with the kind `mcp` and whether it failed, also in the request counts. A tool error (`isError`) is counted apart from the HTTP status, which stays a 200. A name counts only once the answer shows the server has it, so a client never makes a route. A tool that streams is recorded when its stream ends or the client hangs up, with its true time and queries. Arguments, results, error texts, resource URIs and callers are never sent.
@@ -183,7 +185,8 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 First public release.
 
-[Unreleased]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/ExeQue/laravel-lumberjack/compare/v0.13.0...v0.14.0
