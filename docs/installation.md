@@ -68,7 +68,7 @@ LUMBERJACK_ENVIRONMENT=production   # defaults to APP_ENV
 LUMBERJACK_RELEASE=2026.11.1        # optional: found in .git or vendor when empty
 ```
 
-Without `LUMBERJACK_RELEASE` the release is the commit in the app's `.git` directory, or else the commit Composer installed vendor from. See [Release](configuration.md#release) for other deploys.
+Without `LUMBERJACK_RELEASE` the release is `composer.json`'s version on `main` (`v2026.11.1`), when it has one; otherwise the commit in the app's `.git` directory, or else the commit Composer installed vendor from. See [Release](configuration.md#release) for other deploys.
 
 ## The agent
 

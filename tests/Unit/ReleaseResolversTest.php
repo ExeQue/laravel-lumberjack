@@ -138,6 +138,18 @@ describe('the stack of resolvers', function () {
         expect($stack->resolve())->toBe('from-the-file');
     });
 
+    it('names the release after the version on main by default, and the commit elsewhere', function () {
+        file_put_contents($this->root.'/composer.json', json_encode(['name' => 'acme/app', 'version' => '2026.12.5']));
+        file_put_contents($this->root.'/.git/refs/heads/main', $this->sha."\n");
+        file_put_contents($this->root.'/.git/refs/heads/development', $this->sha."\n");
+
+        file_put_contents($this->root.'/.git/HEAD', "ref: refs/heads/main\n");
+        expect((new StackReleaseResolver(app(), $this->root))->resolve())->toBe('v2026.12.5');
+
+        file_put_contents($this->root.'/.git/HEAD', "ref: refs/heads/development\n");
+        expect((new StackReleaseResolver(app(), $this->root))->resolve())->toBe($this->sha);
+    });
+
     it('is nothing when none of them finds one', function () {
         expect((new StackReleaseResolver(app(), $this->root, [GitReleaseResolver::class, [FileReleaseResolver::class, 'file' => 'missing']]))->resolve())->toBeNull();
     });

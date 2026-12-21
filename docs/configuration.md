@@ -26,15 +26,17 @@ Lumberjack tags every exception, request and job with the release, so it can tel
 an issue started or came back. `LUMBERJACK_RELEASE` sets it. When it is empty, the
 `release_resolver` works it out once per process.
 
-The default tries two resolvers and uses the first that finds a release:
+The default tries three resolvers and uses the first that finds a release:
 
 ```php
 use ExeQue\Lumberjack\Release\ComposerReleaseResolver;
+use ExeQue\Lumberjack\Release\ComposerVersionReleaseResolver;
 use ExeQue\Lumberjack\Release\GitReleaseResolver;
 
 'release_resolver' => [
-    GitReleaseResolver::class,
-    ComposerReleaseResolver::class,
+    ComposerVersionReleaseResolver::class,    // v2026.12.5 on main, when composer.json has a version
+    GitReleaseResolver::class,                // the commit
+    ComposerReleaseResolver::class,           // the commit, without .git
 ],
 ```
 
@@ -62,6 +64,7 @@ use ExeQue\Lumberjack\Release\FileReleaseResolver;
 
 'release_resolver' => [
     [FileReleaseResolver::class, 'file' => 'latest-release'],
+    ComposerVersionReleaseResolver::class,
     GitReleaseResolver::class,
     ComposerReleaseResolver::class,
 ],
@@ -71,20 +74,13 @@ It reads the first line of the file, and `REVISION` when no `file` is given. An
 absolute path (starting with `/`) works too. A missing or empty file means no release.
 
 An app that sets `version` in `composer.json` before it merges a release, and tags
-that merge, can name the release after the tag. The version is read from the file, so
-it matches the tag even when the deploy runs before the tag is pushed. On any other
-branch `composer.json` still holds the last release's version, so the resolver gives
-nothing there and the commit resolvers after it name the release:
-
-```php
-use ExeQue\Lumberjack\Release\ComposerVersionReleaseResolver;
-
-'release_resolver' => [
-    ComposerVersionReleaseResolver::class,    // v2026.12.5 on main
-    GitReleaseResolver::class,                // the commit elsewhere
-    ComposerReleaseResolver::class,
-],
-```
+that merge, gets the release named after the tag on `main`. The version is read from
+the file, so it matches the tag even when the deploy runs before the tag is pushed. On
+any other branch `composer.json` still holds the last release's version, so
+`ComposerVersionReleaseResolver` gives nothing there and the commit names the release.
+An app without `version` gets the commit everywhere. Keep the version current: an app
+that never bumps it files every deploy of `main` under one release. Leave the resolver
+out of the list to always send the commit.
 
 `branches` names the release branches (`['main']` by default; `null` for any checkout)
 and `prefix` what goes before the version (`v` by default):

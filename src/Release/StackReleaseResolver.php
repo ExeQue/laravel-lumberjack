@@ -21,7 +21,7 @@ final class StackReleaseResolver implements ReleaseResolver
     public function __construct(
         private readonly Container $container,
         private readonly string $path,
-        private readonly array $resolvers = [GitReleaseResolver::class, ComposerReleaseResolver::class],
+        private readonly array $resolvers = [ComposerVersionReleaseResolver::class, GitReleaseResolver::class, ComposerReleaseResolver::class],
     ) {
     }
 

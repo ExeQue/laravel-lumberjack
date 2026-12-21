@@ -4,6 +4,10 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Changed
+
+- **Release**: `ComposerVersionReleaseResolver` is first in the default `release_resolver`, so an app with a `version` in `composer.json` that runs `main` sends that version (`v2026.12.5`) instead of the commit. Apps without a `version`, and other branches, still send the commit. An app that keeps the old resolvers in its published config is unchanged; one that wants the commit on `main` leaves `ComposerVersionReleaseResolver` out of the list.
+
 ## [0.17.0] - 2026-12-21
 
 ### Added

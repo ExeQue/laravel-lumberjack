@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use ExeQue\Lumberjack\Release\ComposerReleaseResolver;
+use ExeQue\Lumberjack\Release\ComposerVersionReleaseResolver;
 use ExeQue\Lumberjack\Release\GitReleaseResolver;
 
 return [
@@ -36,22 +37,19 @@ return [
 
     /*
      * Works out the release when LUMBERJACK_RELEASE is empty: the first of these that
-     * finds one. Git reads the commit from .git; Composer the commit vendor was
+     * finds one. On main, composer.json's version (v2026.12.5), when it has one;
+     * elsewhere git reads the commit from .git, and Composer the commit vendor was
      * installed from, which survives a deploy without .git. A deploy can also write
      * the release to a file:
      *
      *     [\ExeQue\Lumberjack\Release\FileReleaseResolver::class, 'file' => 'REVISION'],
-     *
-     * An app that sets composer.json's version and tags each release can put the
-     * version first, on main, before the commit (v2026.12.5):
-     *
-     *     \ExeQue\Lumberjack\Release\ComposerVersionReleaseResolver::class,
      *
      * Each entry is a class implementing ExeQue\Lumberjack\Contracts\ReleaseResolver,
      * or [class, 'parameter' => value, ...] made by the container (it also gets the
      * app's root as path). A single entry works without the list; null sends none.
      */
     'release_resolver' => [
+        ComposerVersionReleaseResolver::class,
         GitReleaseResolver::class,
         ComposerReleaseResolver::class,
     ],
