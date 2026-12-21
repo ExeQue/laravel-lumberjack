@@ -4,6 +4,11 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Added
+
+- **Release**: `ComposerVersionReleaseResolver` names the release after the `version` in the app's `composer.json`, with a prefix (`v2026.12.5`), while a release branch (`main` by default) is checked out, and gives nothing elsewhere, so a commit resolver after it takes over. For apps that set the version before merging a release and tag that merge: the release matches the tag even when the deploy runs before the tag is pushed. Opt-in; the default resolvers are unchanged.
+- `GitReleaseResolver::branch()`: the branch checked out, read from `.git`.
+
 ## [0.16.0] - 2026-12-16
 
 ### Added

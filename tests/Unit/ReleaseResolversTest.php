@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use ExeQue\Lumberjack\Release\ComposerReleaseResolver;
+use ExeQue\Lumberjack\Release\ComposerVersionReleaseResolver;
 use ExeQue\Lumberjack\Release\FileReleaseResolver;
 use ExeQue\Lumberjack\Release\GitReleaseResolver;
 use ExeQue\Lumberjack\Release\StackReleaseResolver;
@@ -38,6 +39,66 @@ describe('the git release', function () {
 
     it('is nothing without a repository', function () {
         expect((new GitReleaseResolver(sys_get_temp_dir().'/nowhere-'.bin2hex(random_bytes(4))))->resolve())->toBeNull();
+    });
+});
+
+describe('the branch', function () {
+    it('is the branch checked out', function () {
+        file_put_contents($this->root.'/.git/HEAD', "ref: refs/heads/release/2026.12\n");
+
+        expect((new GitReleaseResolver($this->root))->branch())->toBe('release/2026.12');
+    });
+
+    it('is nothing on a detached HEAD or without a repository', function () {
+        file_put_contents($this->root.'/.git/HEAD', $this->sha."\n");
+
+        expect((new GitReleaseResolver($this->root))->branch())->toBeNull()
+            ->and((new GitReleaseResolver(sys_get_temp_dir().'/nowhere-'.bin2hex(random_bytes(4))))->branch())->toBeNull();
+    });
+});
+
+describe('the composer version release', function () {
+    beforeEach(function () {
+        file_put_contents($this->root.'/composer.json', json_encode(['name' => 'acme/app', 'version' => '2026.12.5']));
+    });
+
+    it('is the version with its prefix on a release branch', function () {
+        file_put_contents($this->root.'/.git/HEAD', "ref: refs/heads/main\n");
+
+        expect((new ComposerVersionReleaseResolver($this->root))->resolve())->toBe('v2026.12.5')
+            ->and((new ComposerVersionReleaseResolver($this->root, prefix: ''))->resolve())->toBe('2026.12.5');
+    });
+
+    it('is nothing on another branch, so the commit names the release', function () {
+        file_put_contents($this->root.'/.git/HEAD', "ref: refs/heads/main-old\n");
+        file_put_contents($this->root.'/.git/refs/heads/main-old', $this->sha."\n");
+
+        expect((new ComposerVersionReleaseResolver($this->root))->resolve())->toBeNull()
+            ->and((new StackReleaseResolver(app(), $this->root, [ComposerVersionReleaseResolver::class, GitReleaseResolver::class]))->resolve())->toBe($this->sha);
+    });
+
+    it('takes the release branches given', function () {
+        file_put_contents($this->root.'/.git/HEAD', "ref: refs/heads/production\n");
+
+        expect((new ComposerVersionReleaseResolver($this->root, ['production']))->resolve())->toBe('v2026.12.5');
+    });
+
+    it('is the version on any checkout without branches', function () {
+        file_put_contents($this->root.'/.git/HEAD', $this->sha."\n");
+
+        expect((new ComposerVersionReleaseResolver($this->root, null))->resolve())->toBe('v2026.12.5')
+            ->and((new ComposerVersionReleaseResolver($this->root))->resolve())->toBeNull();
+    });
+
+    it('is nothing without a version', function () {
+        file_put_contents($this->root.'/.git/HEAD', "ref: refs/heads/main\n");
+        file_put_contents($this->root.'/composer.json', json_encode(['name' => 'acme/app']));
+
+        expect((new ComposerVersionReleaseResolver($this->root))->resolve())->toBeNull();
+
+        unlink($this->root.'/composer.json');
+
+        expect((new ComposerVersionReleaseResolver($this->root))->resolve())->toBeNull();
     });
 });
 

@@ -43,6 +43,17 @@ final class GitReleaseResolver implements ReleaseResolver
         return $this->sha($this->read($git.'/'.$ref) ?? $this->read($refs.'/'.$ref) ?? $this->packed($refs, $ref));
     }
 
+    /**
+     * The branch checked out, e.g. main; null on a detached HEAD or without a repository.
+     */
+    public function branch(): ?string
+    {
+        $git = $this->gitDirectory();
+        $head = $git === null ? null : $this->read($git.'/HEAD');
+
+        return $head !== null && str_starts_with($head, 'ref: refs/heads/') ? substr($head, 16) : null;
+    }
+
     private function gitDirectory(): ?string
     {
         $dot = rtrim($this->path, '/').'/.git';

@@ -43,6 +43,7 @@ use ExeQue\Lumberjack\Release\GitReleaseResolver;
 | `GitReleaseResolver` | The commit checked out in the app's `.git` directory, read without running git. Follows branches (loose or packed refs), a detached HEAD and worktrees. |
 | `ComposerReleaseResolver` | The commit `composer install` ran in, from `vendor/composer/installed.php`. Survives a deploy that copies the app without `.git`, as long as vendor was installed in a git checkout (e.g. on CI). |
 | `FileReleaseResolver` | The first line of a file the deploy writes. See below. |
+| `ComposerVersionReleaseResolver` | The `version` in the app's `composer.json` with a prefix (`v2026.12.5`), while a release branch (`main` by default) is checked out. See below. |
 | `StackReleaseResolver` | The first release found by its `resolvers`, tried in order. A plain list in `release_resolver` is one; you rarely name it yourself. |
 
 All resolvers live in `ExeQue\Lumberjack\Release`.
@@ -68,6 +69,27 @@ use ExeQue\Lumberjack\Release\FileReleaseResolver;
 
 It reads the first line of the file, and `REVISION` when no `file` is given. An
 absolute path (starting with `/`) works too. A missing or empty file means no release.
+
+An app that sets `version` in `composer.json` before it merges a release, and tags
+that merge, can name the release after the tag. The version is read from the file, so
+it matches the tag even when the deploy runs before the tag is pushed. On any other
+branch `composer.json` still holds the last release's version, so the resolver gives
+nothing there and the commit resolvers after it name the release:
+
+```php
+use ExeQue\Lumberjack\Release\ComposerVersionReleaseResolver;
+
+'release_resolver' => [
+    ComposerVersionReleaseResolver::class,    // v2026.12.5 on main
+    GitReleaseResolver::class,                // the commit elsewhere
+    ComposerReleaseResolver::class,
+],
+```
+
+`branches` names the release branches (`['main']` by default; `null` for any checkout)
+and `prefix` what goes before the version (`v` by default):
+`[ComposerVersionReleaseResolver::class, 'branches' => ['production'], 'prefix' => '']`.
+The branch is read from `.git`, like `GitReleaseResolver` does.
 
 `release_resolver` takes a list of entries, tried in order, or a single entry. An
 entry is a class, or `[Class::class, 'parameter' => value]`.

@@ -42,6 +42,11 @@ return [
      *
      *     [\ExeQue\Lumberjack\Release\FileReleaseResolver::class, 'file' => 'REVISION'],
      *
+     * An app that sets composer.json's version and tags each release can put the
+     * version first, on main, before the commit (v2026.12.5):
+     *
+     *     \ExeQue\Lumberjack\Release\ComposerVersionReleaseResolver::class,
+     *
      * Each entry is a class implementing ExeQue\Lumberjack\Contracts\ReleaseResolver,
      * or [class, 'parameter' => value, ...] made by the container (it also gets the
      * app's root as path). A single entry works without the list; null sends none.
