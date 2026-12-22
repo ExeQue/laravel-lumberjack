@@ -67,7 +67,6 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
 use Laravel\Ai\Events\StepCompleted;
-use Monolog\Handler\NullHandler;
 use Monolog\Logger;
 use Prism\Prism\PrismManager;
 use Throwable;
@@ -204,9 +203,11 @@ class LumberjackServiceProvider extends ServiceProvider
             $blade->directive('lumberjack', fn (string $nonce = ''): string => '<?php echo app(\\'.BrowserScript::class.'::class)->render('.$nonce.'); ?>');
         });
 
-        $this->callAfterResolving('log', function (LogManager $log) use ($enabled): void {
+        // Not a NullHandler when turned off: that one ends the line, so the channels after this one
+        // in a stack would get nothing, and Lumberjack::fake() would see no log lines.
+        $this->callAfterResolving('log', function (LogManager $log): void {
             $log->extend('lumberjack', fn (Application $app, array $config): Logger => new Logger('lumberjack', [
-                $enabled ? new LumberjackHandler($app->make(Recorder::class), $config['channel'] ?? null, $config['level'] ?? 'debug') : new NullHandler(),
+                new LumberjackHandler($app->make(Recorder::class), $config['channel'] ?? null, $config['level'] ?? 'debug'),
             ]));
         });
 

@@ -4,6 +4,10 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **Logs**: with `LUMBERJACK_ENABLED=false` the `lumberjack` log channel no longer stops a log line from reaching the channels after it in a stack (`LOG_STACK=lumberjack,daily` wrote nothing to `daily`), and `Lumberjack::fake()` sees log lines, as the docs say.
+
 ## [0.17.1] - 2026-12-21
 
 ### Changed

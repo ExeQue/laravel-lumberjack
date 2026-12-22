@@ -2,16 +2,19 @@
 
 declare(strict_types=1);
 
+use ExeQue\Lumberjack\Facades\Lumberjack;
 use ExeQue\Lumberjack\Health\Checks\CacheHealthCheck;
 use ExeQue\Lumberjack\Health\Checks\DiskHealthCheck;
 use ExeQue\Lumberjack\Health\HealthRegistry;
 use ExeQue\Lumberjack\Recorder;
+use ExeQue\Lumberjack\Testing\EventType;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Monolog\Handler\TestHandler;
 
 describe('turned off', function () {
     beforeEach(fn () => $this->withConfig([
@@ -37,6 +40,26 @@ describe('turned off', function () {
         app()->terminate();
 
         expect($this->agent->payloads)->toBe([]);
+    });
+
+    it('passes log lines on to the channels after it in a stack', function () {
+        config()->set('logging.channels.after', ['driver' => 'monolog', 'handler' => TestHandler::class]);
+        config()->set('logging.channels.stack', ['driver' => 'stack', 'channels' => ['lumberjack', 'after']]);
+
+        Log::channel('stack')->error('kept');
+
+        $handler = Log::channel('after')->getLogger()->getHandlers()[0];
+
+        expect($handler->hasErrorThatContains('kept'))->toBeTrue()
+            ->and($this->agent->payloads)->toBe([]);
+    });
+
+    it('records log lines while faked', function () {
+        Lumberjack::fake();
+
+        Log::channel('lumberjack')->error('seen');
+
+        Lumberjack::assertRecorded(EventType::Log, ['level' => 'error', 'message' => 'seen'], times: 1);
     });
 
     it('keeps its commands, which say so and do nothing', function () {
